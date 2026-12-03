@@ -21,11 +21,16 @@ const webhooksRoutes = require("./modules/webhooks/webhooks.routes");
 const app = express();
 const PORT = process.env.PORT || 3001;
 
+const corsOrigins = (process.env.CORS_ORIGIN || "")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
 // ─── Middlewares globales ─────────────────────────────────────────
 app.use(helmet());
 app.use(
   cors({
-    origin: process.env.CORS_ORIGIN,
+    origin: corsOrigins,
     credentials: true,
   }),
 );
