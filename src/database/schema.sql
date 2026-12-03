@@ -193,7 +193,7 @@ CREATE TABLE IF NOT EXISTS mantenimientos (
   id           INT AUTO_INCREMENT PRIMARY KEY,
   empresa_id   INT,
   tecnico_id   INT,
-  incidencia_id INT,                                              -- liga el evento a un ticket, si aplica
+  incidencia_id INT UNIQUE,                                       -- liga el evento a un ticket, si aplica
   tipo         ENUM('mantenimiento','incidencia') NOT NULL DEFAULT 'mantenimiento',
   titulo       VARCHAR(200) NOT NULL,
   descripcion  TEXT,

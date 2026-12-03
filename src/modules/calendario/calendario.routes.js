@@ -179,7 +179,14 @@ module.exports.crearEventoCalendario = async function crearEventoCalendario({
 }) {
   const [result] = await db.query(
     `INSERT INTO mantenimientos (empresa_id, tecnico_id, incidencia_id, tipo, titulo, descripcion, fecha_inicio, fecha_fin)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+     ON DUPLICATE KEY UPDATE
+       empresa_id = VALUES(empresa_id),
+       tecnico_id = VALUES(tecnico_id),
+       titulo = VALUES(titulo),
+       descripcion = VALUES(descripcion),
+       fecha_inicio = VALUES(fecha_inicio),
+       fecha_fin = VALUES(fecha_fin)`,
     [
       empresa_id || null,
       tecnico_id || null,
@@ -192,8 +199,9 @@ module.exports.crearEventoCalendario = async function crearEventoCalendario({
     ],
   );
 
-  const [rows] = await db.query(BASE_SQL + " WHERE m.id = ?", [
-    result.insertId,
-  ]);
+  const [rows] = incidencia_id
+    ? await db.query(BASE_SQL + " WHERE m.incidencia_id = ?", [incidencia_id])
+    : await db.query(BASE_SQL + " WHERE m.id = ?", [result.insertId]);
+
   return rows[0];
 };

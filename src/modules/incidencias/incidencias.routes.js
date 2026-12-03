@@ -79,7 +79,6 @@ async function sincronizarEventoCalendario({
   fecha,
   hora,
 }) {
-
   const fechaStr =
     fecha instanceof Date
       ? fecha.toISOString().slice(0, 10)
@@ -89,30 +88,6 @@ async function sincronizarEventoCalendario({
 
   const fecha_inicio = `${fechaStr} ${horaStr.padStart(2, "0")}:${minStr.padStart(2, "0")}:00`;
   const fecha_fin = `${fechaStr} ${horaFin}:${minStr.padStart(2, "0")}:00`;
-
-  const [existente] = await db.query(
-    "SELECT id FROM mantenimientos WHERE incidencia_id = ?",
-    [incidencia_id],
-  );
-
-  if (existente.length) {
-    await db.query(
-      `UPDATE mantenimientos
-       SET empresa_id = ?, tecnico_id = ?, titulo = ?, descripcion = ?,
-           fecha_inicio = ?, fecha_fin = ?
-       WHERE incidencia_id = ?`,
-      [
-        empresa_id || null,
-        tecnico_id || null,
-        titulo,
-        descripcion,
-        fecha_inicio,
-        fecha_fin,
-        incidencia_id,
-      ],
-    );
-    return;
-  }
 
   await crearEventoCalendario({
     empresa_id,
