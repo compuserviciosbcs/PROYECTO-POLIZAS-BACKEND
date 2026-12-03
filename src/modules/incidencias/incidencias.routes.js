@@ -12,6 +12,7 @@ const {
 const router = express.Router();
 
 const verifyBearerToken = require("../../middlewares/verifyBearerToken");
+const { crearEventoCalendario } = require("../calendario/calendario.routes");
 
 // Helper — incidencia completa
 async function getIncidenciaCompleta(id) {
@@ -67,6 +68,62 @@ async function getServiciosDePoliza(empresaPolizaId) {
     [empresaPolizaId],
   );
   return rows;
+}
+
+async function sincronizarEventoCalendario({
+  incidencia_id,
+  empresa_id,
+  tecnico_id,
+  titulo,
+  descripcion,
+  fecha,
+  hora,
+}) {
+
+  const fechaStr =
+    fecha instanceof Date
+      ? fecha.toISOString().slice(0, 10)
+      : String(fecha).slice(0, 10);
+  const [horaStr, minStr] = String(hora).split(":");
+  const horaFin = (parseInt(horaStr, 10) + 1).toString().padStart(2, "0");
+
+  const fecha_inicio = `${fechaStr} ${horaStr.padStart(2, "0")}:${minStr.padStart(2, "0")}:00`;
+  const fecha_fin = `${fechaStr} ${horaFin}:${minStr.padStart(2, "0")}:00`;
+
+  const [existente] = await db.query(
+    "SELECT id FROM mantenimientos WHERE incidencia_id = ?",
+    [incidencia_id],
+  );
+
+  if (existente.length) {
+    await db.query(
+      `UPDATE mantenimientos
+       SET empresa_id = ?, tecnico_id = ?, titulo = ?, descripcion = ?,
+           fecha_inicio = ?, fecha_fin = ?
+       WHERE incidencia_id = ?`,
+      [
+        empresa_id || null,
+        tecnico_id || null,
+        titulo,
+        descripcion,
+        fecha_inicio,
+        fecha_fin,
+        incidencia_id,
+      ],
+    );
+    return;
+  }
+
+  await crearEventoCalendario({
+    empresa_id,
+    tecnico_id,
+    incidencia_id,
+    tipo: "incidencia",
+    titulo,
+    descripcion,
+    fecha_inicio,
+    fecha_fin,
+  });
 }
 
 // ── GET /api/incidencias ───────────────────────────────────────
@@ -247,6 +304,19 @@ async function crearIncidencia({
     }
 
     await conn.commit();
+
+    if (clasificacion === "presencial" && cita?.fecha && cita?.hora) {
+      await sincronizarEventoCalendario({
+        incidencia_id: incId,
+        empresa_id,
+        tecnico_id,
+        titulo: asunto,
+        descripcion,
+        fecha: cita.fecha,
+        hora: cita.hora,
+      });
+    }
+
     return await getIncidenciaCompleta(incId);
   } catch (e) {
     await conn.rollback();
@@ -353,6 +423,19 @@ router.patch("/:id/estatus", verifyBearerToken, async (req, res, next) => {
 
     await conn.commit();
     const inc = await getIncidenciaCompleta(req.params.id);
+
+    if (inc.clasificacion === "presencial" && inc.cita?.fecha_cita && inc.cita?.hora_cita) {
+      await sincronizarEventoCalendario({
+        incidencia_id: inc.id,
+        empresa_id: inc.empresa_id,
+        tecnico_id: inc.tecnico_id,
+        titulo: inc.asunto,
+        descripcion: inc.descripcion,
+        fecha: inc.cita.fecha_cita,
+        hora: inc.cita.hora_cita,
+      });
+    }
+
     ok(res, inc);
   } catch (e) {
     await conn.rollback();
@@ -531,6 +614,20 @@ router.patch("/:id/cita", verifyBearerToken, async (req, res, next) => {
       "SELECT * FROM citas_presenciales WHERE incidencia_id = ?",
       [req.params.id],
     );
+
+    const inc = await getIncidenciaCompleta(req.params.id);
+    if (inc?.clasificacion === "presencial") {
+      await sincronizarEventoCalendario({
+        incidencia_id: inc.id,
+        empresa_id: inc.empresa_id,
+        tecnico_id: inc.tecnico_id,
+        titulo: inc.asunto,
+        descripcion: inc.descripcion,
+        fecha,
+        hora,
+      });
+    }
+
     ok(res, rows[0]);
   } catch (e) {
     next(e);
