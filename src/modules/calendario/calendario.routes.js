@@ -10,7 +10,7 @@ const verifyBearerToken = require("../../middlewares/verifyBearerToken");
 
 const BASE_SQL = `
   SELECT m.*, e.nombre AS empresa_nombre, t.nombre AS tecnico_nombre,
-         i.ticket AS incidencia_ticket
+         i.ticket AS incidencia_ticket, i.estatus AS incidencia_estatus
   FROM mantenimientos m
   LEFT JOIN empresas e     ON e.id = m.empresa_id
   LEFT JOIN tecnicos t     ON t.id = m.tecnico_id
