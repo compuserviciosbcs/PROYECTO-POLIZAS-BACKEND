@@ -457,6 +457,10 @@ router.patch("/:id/cerrar", verifyBearerToken, async (req, res, next) => {
       ],
     );
 
+    await conn.query("DELETE FROM mantenimientos WHERE incidencia_id = ?", [
+      req.params.id,
+    ]);
+
     await conn.commit();
 
     const inc = await getIncidenciaCompleta(req.params.id);
