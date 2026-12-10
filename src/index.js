@@ -17,6 +17,7 @@ const historialRoutes = require("./modules/historial/historial.routes");
 const calendarioRoutes = require("./modules/calendario/calendario.routes");
 const tecnicosRoutes = require("./modules/usuarios/tecnicos.routes");
 const webhooksRoutes = require("./modules/webhooks/webhooks.routes");
+const soportecsRoutes = require("./modules/ajustes/soportecs.routes");
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -56,6 +57,7 @@ app.use("/api/incidencias", verifyBearerToken, incidenciasRoutes);
 app.use("/api/historial", verifyBearerToken, historialRoutes);
 app.use("/api/calendario", verifyBearerToken, calendarioRoutes);
 app.use("/api/tecnicos", verifyBearerToken, tecnicosRoutes);
+app.use("/api/ajustes/soportecs-numeros", verifyBearerToken, soportecsRoutes);
 app.use("/api/webhooks", verifyBotApiKey, webhooksRoutes);
 
 // ─── 404 ──────────────────────────────────────────────────────────

@@ -86,13 +86,17 @@ async function resolverEmpresa({ rfc, empresa }) {
   return null;
 }
 
+const normalizarTelefono = (telefono) =>
+  telefono ? String(telefono).replace(/\D/g, "").slice(-10) : null;
+
+const TELEFONO_SQL_NORMALIZADO =
+  "RIGHT(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(telefono, '-', ''), ' ', ''), '+', ''), '(', ''), ')', ''), 10)";
+
 // ── Helper: resuelve usuario por nombre o teléfono dentro de la empresa ─
 async function resolverUsuario(empresaId, { usuario, telefono }) {
   if (!usuario && !telefono) return null;
 
-  const telefonoNormalizado = telefono
-    ? String(telefono).replace(/\D/g, "").slice(-10)
-    : null;
+  const telefonoNormalizado = normalizarTelefono(telefono);
 
   let sql = "SELECT * FROM usuarios WHERE empresa_id = ? AND (";
   const params = [empresaId];
@@ -103,15 +107,43 @@ async function resolverUsuario(empresaId, { usuario, telefono }) {
     params.push(usuario, `%${usuario}%`);
   }
   if (telefonoNormalizado) {
-    conds.push(
-      "RIGHT(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(telefono, '-', ''), ' ', ''), '+', ''), '(', ''), ')', ''), 10) = ?",
-    );
+    conds.push(`${TELEFONO_SQL_NORMALIZADO} = ?`);
     params.push(telefonoNormalizado);
   }
 
   sql += conds.join(" OR ") + ") LIMIT 1";
   const [rows] = await db.query(sql, params);
   return rows[0] || null;
+}
+
+async function esNumeroSoporteCS(telefono) {
+  const telefonoNormalizado = normalizarTelefono(telefono);
+  if (!telefonoNormalizado) return false;
+
+  const [rows] = await db.query(
+    `SELECT id FROM soportecs_numeros
+     WHERE activo = 1 AND ${TELEFONO_SQL_NORMALIZADO} = ?
+     LIMIT 1`,
+    [telefonoNormalizado],
+  );
+  return rows.length > 0;
+}
+
+async function resolverContactoSoporteCS(empresaId) {
+  const [existente] = await db.query(
+    "SELECT * FROM usuarios WHERE empresa_id = ? AND nombre = 'SoporteCS' LIMIT 1",
+    [empresaId],
+  );
+  if (existente.length) return existente[0];
+
+  const [result] = await db.query(
+    "INSERT INTO usuarios (empresa_id, nombre, cargo) VALUES (?, 'SoporteCS', 'Reportado por soporte interno')",
+    [empresaId],
+  );
+  const [rows] = await db.query("SELECT * FROM usuarios WHERE id = ?", [
+    result.insertId,
+  ]);
+  return rows[0];
 }
 
 // ── Helper: resuelve la póliza ACTIVA vinculada a la empresa ────
@@ -270,11 +302,23 @@ router.post(
         );
       }
 
-      // 2. Resolver usuario afectado dentro de esa empresa (opcional, no bloquea)
-      const usuario = await resolverUsuario(empresa.id, {
-        usuario: cliente.usuario,
-        telefono: cliente.telefono,
-      });
+      // 2. Resolver usuario afectado dentro de esa empresa.
+      let usuario;
+      if (await esNumeroSoporteCS(cliente.telefono)) {
+        usuario = await resolverContactoSoporteCS(empresa.id);
+      } else {
+        usuario = await resolverUsuario(empresa.id, {
+          usuario: cliente.usuario,
+          telefono: cliente.telefono,
+        });
+        if (!usuario) {
+          return badRequest(
+            res,
+            `El número ${cliente.telefono || "proporcionado"} no está registrado como contacto de "${empresa.nombre}". ` +
+              `Registra el contacto en el directorio de empresas, o si es un número de SoporteCS agrégalo en Ajustes.`,
+          );
+        }
+      }
 
       // 3. Resolver póliza activa vinculada a la empresa
       const polizaVinculada = await resolverPolizaActiva(empresa.id, {
@@ -292,7 +336,7 @@ router.post(
       // 4. Crear la incidencia reutilizando la lógica del módulo de incidencias
       const incidenciaCreada = await crearIncidencia({
         empresa_id: empresa.id,
-        usuario_id: usuario?.id || null,
+        usuario_id: usuario.id,
         empresa_poliza_id: polizaVinculada.empresa_poliza_id,
         tecnico_id: null,
         asunto: incidencia.asunto,

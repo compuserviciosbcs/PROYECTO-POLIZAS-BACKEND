@@ -205,3 +205,12 @@ CREATE TABLE IF NOT EXISTS mantenimientos (
   FOREIGN KEY (tecnico_id)    REFERENCES tecnicos(id)    ON DELETE SET NULL,
   FOREIGN KEY (incidencia_id) REFERENCES incidencias(id) ON DELETE CASCADE
 );
+
+-- NUMEROS DE SOPORTECS (globales, para reportes creados por el equipo a nombre del cliente)
+CREATE TABLE IF NOT EXISTS soportecs_numeros (
+  id         INT AUTO_INCREMENT PRIMARY KEY,
+  telefono   VARCHAR(30) NOT NULL,
+  etiqueta   VARCHAR(100),
+  activo     TINYINT(1) NOT NULL DEFAULT 1,
+  creado_en  DATETIME DEFAULT CURRENT_TIMESTAMP
+);
