@@ -90,6 +90,10 @@ async function resolverEmpresa({ rfc, empresa }) {
 async function resolverUsuario(empresaId, { usuario, telefono }) {
   if (!usuario && !telefono) return null;
 
+  const telefonoNormalizado = telefono
+    ? String(telefono).replace(/\D/g, "").slice(-10)
+    : null;
+
   let sql = "SELECT * FROM usuarios WHERE empresa_id = ? AND (";
   const params = [empresaId];
   const conds = [];
@@ -98,9 +102,11 @@ async function resolverUsuario(empresaId, { usuario, telefono }) {
     conds.push("nombre = ? OR nombre LIKE ?");
     params.push(usuario, `%${usuario}%`);
   }
-  if (telefono) {
-    conds.push("telefono = ?");
-    params.push(telefono);
+  if (telefonoNormalizado) {
+    conds.push(
+      "RIGHT(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(telefono, '-', ''), ' ', ''), '+', ''), '(', ''), ')', ''), 10) = ?",
+    );
+    params.push(telefonoNormalizado);
   }
 
   sql += conds.join(" OR ") + ") LIMIT 1";
