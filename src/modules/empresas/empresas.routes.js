@@ -65,7 +65,9 @@ router.get("/:id", verifyBearerToken, async (req, res, next) => {
                 u.telefono AS usuario_telefono,
                 t.nombre   AS tecnico_nombre,
                 p.nombre   AS poliza_nombre,
+                p.descuento AS poliza_descuento,
                 sv.nombre  AS servicio_nombre,
+                sv.costo   AS servicio_costo,
                 tsv.nombre AS servicio_tipo_nombre
          FROM incidencias i
          LEFT JOIN usuarios u    ON u.id = i.usuario_id
